@@ -44,15 +44,15 @@ mkdir -p "$DIR/data"
 sudo chmod 700 "$DIR/data"
 
 say "Сборка и запуск"
-docker compose up -d --build
+docker compose up -d --build </dev/null
 docker image prune -f >/dev/null || true
 
 say "Проверка"
 for i in $(seq 1 30); do
-  if docker compose exec -T app wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1; then ok=1; break; fi; sleep 1
+  if docker compose exec -T app wget -qO- http://127.0.0.1:8080/healthz </dev/null >/dev/null 2>&1; then ok=1; break; fi; sleep 1
 done
 [ "${ok:-}" = 1 ] && echo "✓ Приложение отвечает внутри контейнера" || { echo "✗ Приложение не ответило. Логи: docker compose -f $DIR/deploy/docker/docker-compose.yml logs app --tail 50"; exit 1; }
-if curl -fsS -m 20 "https://$DOMAIN/healthz" >/dev/null 2>&1; then
+if curl -fsS -m 20 "https://$DOMAIN/healthz" </dev/null >/dev/null 2>&1; then
   echo "✓ https://$DOMAIN/healthz доступен — сертификат получен"
 else
   echo "… https://$DOMAIN пока не отвечает. Если только что поставили DNS/проброс — подождите минуту."
