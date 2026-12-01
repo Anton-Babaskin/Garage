@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const F=window.FleetCore;
-const APP_VERSION=41;
+const APP_VERSION=42;
 /* фото ваших машин: вырезаны из присланных снимков */
 const CAR_PHOTOS=window.CAR_PHOTOS||{};
 const KEY='garage-team-v2',LEGACY='garage-team-demo-v1',ROLE_KEY='garage-team-role-v1';
@@ -1333,11 +1333,11 @@ function textSheet(title,text){
 }
 let EXP=null;
 function exportRows(){
-  const rows=[[T('Дата'),T('Время'),T('Машина'),T('Действие'),T('Кто'),T('Кому'),T('От кого'),T('Паркинг'),T('Место'),T('Одометр, км'),T('Проехал, км'),T('Без записи, км'),T('Ключи'),T('Замечание'),T('Комментарий')]];
+  const rows=[[T('Дата'),T('Время'),T('Машина'),T('Номер'),T('Действие'),T('Кто'),T('Кому'),T('От кого'),T('Паркинг'),T('Место'),T('Одометр, км'),T('Проехал, км'),T('Без записи, км'),T('Ключи'),T('Замечание'),T('Комментарий')]];
   const names={wash_request:T('Нужна мойка'),wash_request_cancel:T('Заявка на мойку отменена'),init:T('Учёт начат'),checkout:T('Взял машину'),handover_request:T('Предложил передачу'),handover_accept:T('Принял машину'),handover:T('Передал машину'),handover_cancel:T('Отменил передачу'),handover_decline:T('Отклонил передачу'),park:T('Поставил'),car_reset:T('Сбросил машину'),issue_report:T('Замечание'),issue_resolve:T('Закрыл замечание'),keys:T('Отметил ключи'),odo_fix:T('Исправил пробег')};
   const dF=new Intl.DateTimeFormat(LOC,{timeZone:TZ,day:'2-digit',month:'2-digit',year:'numeric'});
   P.audit.filter(matchesEvent).slice().reverse().forEach(e=>{const t=ts(e.at),k=e.keyKind?keysWord({keyKind:e.keyKind,keyDriverName:e.keyDriverName,keyNote:e.keyNote}):'';
-    rows.push([dF.format(t),tFmt.format(t),(carOf(e.carId)||{}).name||'',(e.kind==='wash'?F.washName(e.washType):(names[e.kind]||e.kind)),dn(e.actorName||''),dn(e.toName||''),dn(e.fromName||''),e.location?F.locationName(e.location):'',e.spot||'',e.odo==null?'':e.odo,e.distance==null?'':e.distance,e.odoGap>0?e.odoGap:'',dn(k),e.issueType?F.issueName(e.issueType):'',e.note||'']);});
+    rows.push([dF.format(t),tFmt.format(t),(carOf(e.carId)||{}).name||'',(carOf(e.carId)||{}).plate||'',(e.kind==='wash'?F.washName(e.washType):(names[e.kind]||e.kind)),dn(e.actorName||''),dn(e.toName||''),dn(e.fromName||''),e.location?F.locationName(e.location):'',e.spot||'',e.odo==null?'':e.odo,e.distance==null?'':e.distance,e.odoGap>0?e.odoGap:'',dn(k),e.issueType?F.issueName(e.issueType):'',e.note||'']);});
   return rows;
 }
 function exportCSV(){

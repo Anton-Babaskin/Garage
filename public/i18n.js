@@ -482,6 +482,7 @@ var TRD={
 "Машина у вас": "Araç sizde",
 "Машины у вас": "Araçlar sizde",
 "Сфотографировать": "Fotoğraf çek",
+"Номер": "Plaka",
 "Скачать полную копию": "Tam yedeği indir",
 "Все данные, пароли и фото — для переезда на свой сервер": "Tüm veriler, şifreler ve fotoğraflar — kendi sunucuya taşımak için",
 "Готовим копию…": "Yedek hazırlanıyor…",
