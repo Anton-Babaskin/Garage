@@ -40,6 +40,17 @@ exports.core = (ok, F) => {
   ok(F.stats(s, 7).cars[0].total === 3000 && F.stats(s, 7).cars[0].trips === 1, 'граница +3000 разрешена, статистика считает только поездки после последнего сброса');
   act({ kind: 'odo_fix', actorId: 'anton', odo: 9000000, note: 'Тест исключения руководства' });
   ok(F.project(s).cars[0].odo === 9000000, 'odo_fix руководства не получает нового ограничения');
+  { let q = F.emptyState(); const a = c => (q = F.transact(q, { carId: 'skoda', actorId: 'd1', ...c }));
+    a({ kind: 'checkout', odo: 48673 }); a({ kind: 'park', odo: 78740, location: 'vadi', keyKind: 'security' }); const from = q.events.at(-1).id;
+    a({ kind: 'checkout', odo: 78740 }); a({ kind: 'park', odo: 78761, location: 'vadi', keyKind: 'security' });
+    a({ kind: 'checkout', odo: 78761 }); const to = q.events.at(-1).id; a({ kind: 'park', odo: 48850, location: 'vadi', keyKind: 'security' });
+    const old = JSON.stringify(q.events);
+    ok(!!(() => { try { F.transact(q, { kind: 'odo_shift', carId: 'skoda', actorId: 'd1', ids: [from], delta: -30000, note: 'x' }); } catch (e) { return e.message; } })(), 'водитель не может исправить опечатку');
+    const ids = q.events.slice(q.events.findIndex(e => e.id === from), q.events.findIndex(e => e.id === to) + 1).map(e => e.id);
+    q = F.transact(q, { kind: 'odo_shift', carId: 'skoda', actorId: 'anton', ids, delta: -30000, note: 'опечатка' });
+    const st = F.stats(q, 7).cars.find(c => c.car.id === 'skoda');
+    ok(st.logged === 177 && st.unlogged === 0 && F.project(q).trips.every(t => t.distance >= 0), 'odo_shift убирает +30 000 и −29 9xx из статистики');
+    ok(JSON.stringify(q.events.slice(0, -1)) === old, 'odo_shift не переписывает журнал, только дописывает'); }
   const source = fs.readFileSync(path.join(__dirname, '..', 'public/ui.js'), 'utf8');
   const ui = { P: F.project(s), NOW: Date.now(), DAY: 864e5, dayKey: t => new Date(t).toISOString().slice(0, 10) };
   ui.carOf = id => ui.P.cars.find(c => c.id === id);

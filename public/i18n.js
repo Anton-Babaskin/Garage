@@ -985,6 +985,12 @@ var TRD={
 "Даты":"Tarihler",
 "С":"Başlangıç",
 "По":"Bitiş",
+"{by} исправил опечатку в пробеге · {car}":"{by} kilometre yazım hatasını düzeltti · {car}",
+"записей: ":"kayıt: ",
+"поправка ":"düzeltme ",
+"Исправил опечатку в пробеге":"Kilometre yazım hatasını düzeltti",
+"Не указаны записи или поправка.":"Kayıtlar veya düzeltme belirtilmedi.",
+"Запись для исправления не найдена.":"Düzeltilecek kayıt bulunamadı.",
 "Google Таблицы":"Google E-Tablolar",
 "Без тестовых записей (до сброса машины)":"Test kayıtları hariç (araç sıfırlanmadan önceki)"
 };

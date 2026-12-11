@@ -148,7 +148,11 @@ function project(state){
   const freshCar=meta=>{const det=(state.carDetails&&state.carDetails[meta.id])||DEMO_DETAILS[meta.id]||{};return {...meta,model:String(det.model||''),plate:String(det.plate||''),photo:String(det.photo||''),color:HEX.test(det.color||'')?det.color:meta.color,hasPhoto:!!det.hasPhoto,status:'unconfigured',odo:null,location:null,spot:'',currentDriverId:null,lastPark:null,trip:null,lastTrip:null,updatedAt:null,pendingTransfer:null,keys:{kind:'unknown'},issues:[],lastOdoAt:null,resetIndex:-1};};
   const cars=CARS.map(freshCar);
   const trips=[],audit=[],seen=new Set(),issues=new Map();
-  for(const event of state.events){
+  /* v44: odo_shift — исправление опечатки в старых записях. Журнал не переписывается:
+     при проигрывании к пробегу указанных записей прибавляется delta. */
+  const shift={};state.events.forEach(e=>{if(e.kind==='odo_shift'&&Array.isArray(e.ids))e.ids.forEach(id=>{shift[id]=(shift[id]||0)+Number(e.delta||0);});});
+  for(let event of state.events){
+    if(shift[event.id]&&event.odo!=null&&event.odo!=='')event={...event,odo:Number(event.odo)+shift[event.id],odoShift:shift[event.id]};
     if(!event.id||seen.has(event.id))fail(T('В журнале повторяется запись.'));seen.add(event.id);
     if(!Number.isFinite(Date.parse(event.at)))fail(T('Некорректное время события.'));
     const car=cars.find(c=>c.id===event.carId);if(!car)fail(T('Неизвестная машина.'));
@@ -195,6 +199,13 @@ function project(state){
       if(!pending||event.requestId!==pending.id)fail(T('Эта передача уже завершена или отменена.'));
       if(event.actorId!==(event.kind==='handover_cancel'?pending.fromId:pending.toId))fail(T('Действие недоступно этому водителю.'));
       record.fromId=pending.fromId;record.toId=pending.toId;record.fromName=pending.fromName;record.toName=pending.toName;car.pendingTransfer=null;
+    }else if(event.kind==='odo_shift'){
+      if(!isManager(event.actorId))fail(T('Пробег исправляет руководство.'));
+      const ids=Array.isArray(event.ids)?event.ids:[],dl=Number(event.delta);
+      if(!ids.length||!Number.isInteger(dl)||!dl)fail(T('Не указаны записи или поправка.'));
+      if(!String(event.note||'').trim())fail(T('Укажите причину исправления.'));
+      for(const id of ids){const a=audit.find(x=>x.id===id);if(!a||a.carId!==event.carId||a.odo==null)fail(T('Запись для исправления не найдена.'));}
+      record.count=ids.length;record.delta=dl;
     }else if(event.kind==='odo_fix'){
       if(!isManager(event.actorId))fail(T('Пробег исправляет руководство.'));
       if(car.status==='unconfigured')fail(T('Сначала внесите начальные данные машины.'));
@@ -267,6 +278,7 @@ function transact(state,command,now){
   if(command.washType)event.washType=String(command.washType);
   if(command.washDate)event.washDate=String(command.washDate).slice(0,10);
   if(command.issueId)event.issueId=command.issueId;
+  if(command.kind==='odo_shift'){event.ids=Array.isArray(command.ids)?command.ids.map(String).slice(0,500):[];event.delta=Number(command.delta);}
   if(command.photo&&command.kind!=='park'){validatePhoto(command.photo);event.photo=command.photo;}
   if(command.kind==='park'&&(!command.keyKind||command.keyKind==='unknown'))fail(T('Укажите, где оставили ключи.'));
   const next=upgrade(state);next.events.push(event);project(next);return next;

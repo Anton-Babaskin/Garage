@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const F=window.FleetCore;
-const APP_VERSION=43;
+const APP_VERSION=44;
 /* фото ваших машин: вырезаны из присланных снимков */
 const CAR_PHOTOS=window.CAR_PHOTOS||{};
 const KEY='garage-team-v2',LEGACY='garage-team-demo-v1',ROLE_KEY='garage-team-role-v1';
@@ -326,6 +326,7 @@ function entryHTML(e,withDate){
     case 'car_reset':icon='trash';cls='resolve';title=tpl('{by} сбросил машину · {car}',V);break;
     case 'issue_report':{const t=F.issueType(e.issueType);icon=t.icon;cls='issue';title=tpl('{by}: замечание · {car}',V);sub.push('<span class="ent-flag">'+esc(t.name)+'</span>');break;}
     case 'issue_resolve':icon='check';cls='resolve';title=tpl('{by} закрыл замечание · {car}',V);sub.push(esc(F.issueName(e.issueType)));break;
+    case 'odo_shift':icon='edit';cls='keys';title=tpl('{by} исправил опечатку в пробеге · {car}',V);sub.push(T('записей: ')+e.count+' · '+T('поправка ')+(e.delta>0?'+':'')+fmt(e.delta)+' '+T('км'));break;
     case 'odo_fix':icon='edit';cls='keys';title=tpl('{by} исправил пробег · {car}',V);sub.push(T('было')+' '+fmt(e.prevOdo)+' '+T('км')+' → '+T('стало')+' <b class="ent-odo">'+fmt(e.odo)+' '+T('км')+'</b>');break;
     case 'wash':icon='drop';cls='keys';title=tpl('{by}: {what} · {car}',Object.assign({},V,{what:esc(F.washName(e.washType)).toLowerCase()}));if(e.washDate&&e.washDate!==dayKey(e.at))sub.push(esc(fmtDate(e.washDate)));break;
     case 'wash_request':icon='drop';cls='keys';title=tpl('{by}: нужна мойка · {car}',V);if(e.note)sub.push('«'+esc(e.note)+'»');break;
@@ -1371,7 +1372,7 @@ function tvData(){
     trips.push([DATE(t.startAt),tFmt.format(ts(t.startAt)),done?(sameDay?'':dNumF.format(end)+' ')+tFmt.format(end):T('в пути'),dur((done?end:NOW)-ts(t.startAt)),c.name||'',c.plate||'',names.join(' → '),placeText(t.fromLocation,t.fromSpot),done?placeText(t.toLocation,t.spot):'',t.startOdo==null?'':t.startOdo,done?t.endOdo:'',done?t.distance:'',co.odoGap>0?co.odoGap:'',co.note||'']);
   });
   /* События: весь журнал, «Кому» и «От кого» сведены в одну колонку «Передача». */
-  const names={wash_request:T('Нужна мойка'),wash_request_cancel:T('Заявка на мойку отменена'),init:T('Учёт начат'),checkout:T('Взял машину'),handover_request:T('Предложил передачу'),handover_accept:T('Принял машину'),handover:T('Передал машину'),handover_cancel:T('Отменил передачу'),handover_decline:T('Отклонил передачу'),park:T('Поставил'),car_reset:T('Сбросил машину'),issue_report:T('Замечание'),issue_resolve:T('Закрыл замечание'),keys:T('Отметил ключи'),odo_fix:T('Исправил пробег')};
+  const names={wash_request:T('Нужна мойка'),wash_request_cancel:T('Заявка на мойку отменена'),init:T('Учёт начат'),checkout:T('Взял машину'),handover_request:T('Предложил передачу'),handover_accept:T('Принял машину'),handover:T('Передал машину'),handover_cancel:T('Отменил передачу'),handover_decline:T('Отклонил передачу'),park:T('Поставил'),car_reset:T('Сбросил машину'),issue_report:T('Замечание'),issue_resolve:T('Закрыл замечание'),keys:T('Отметил ключи'),odo_fix:T('Исправил пробег'),odo_shift:T('Исправил опечатку в пробеге')};
   const evs=P.audit.filter(e=>matchesEvent(e)&&inR(e.at)&&!(TV.noTest&&isTestRec(e))).slice().sort((p,q)=>ts(p.at)-ts(q.at));
   const events=[[T('Дата'),T('Время'),T('Машина'),T('Номер'),T('Действие'),T('Кто'),T('Передача'),T('Паркинг'),T('Место'),T('Одометр, км'),T('Проехал, км'),T('Без записи, км'),T('Ключи'),T('Замечание'),T('Комментарий')]];
   evs.forEach(e=>{const c=carOf(e.carId)||{},t=ts(e.at),k=e.keyKind?keysWord({keyKind:e.keyKind,keyDriverName:e.keyDriverName,keyNote:e.keyNote}):'';

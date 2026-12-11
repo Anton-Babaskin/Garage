@@ -45,7 +45,7 @@
 
 ## Текущее состояние (2026-11-03)
 
-- Прод: **Replit**, Reserved VM ($15/мес), PostgreSQL Replit, домен `autozxc.app`, версия **v33** (в `main` уже v43 — ждёт ↻ → Sync Changes → Republish).
+- Прод: **Replit**, Reserved VM ($15/мес), PostgreSQL Replit, домен `autozxc.app`, версия **v33** (в `main` уже v44 — ждёт ↻ → Sync Changes → Republish).
 - Код на GitHub: `Anton-Babaskin/garage`, ветка `main` опережает прод. Тесты зелёные.
 - Решение владельца: **уходим с Replit на свой сервер** (VPS или виртуалка, Ubuntu 24.04).
 
@@ -59,7 +59,7 @@
 5. ✅ v37. `deploy/docker` + `deploy/install.sh` (клон в /opt/garage, спрашивает DOMAIN/SITE_KEY/ADMIN_PIN → deploy/docker/.env): добавить `SITE_KEY`, `ADMIN_PIN` через `.env`; хранилище — файлы в `./data` (PG не нужен). Caddy уже даёт HTTPS.
 6. Автодеплой: push в `main` → сервер обновляется (GitHub Actions по SSH или self-hosted runner) — выбрать с владельцем.
 
-**B. Сервер:** виртуалка на Proxmox (Hetzner, внешний IP 46.4.100.22), 80/443 пробрасываются с хоста на ВМ (DNAT). SSH к ВМ — через хост (`ssh -J root@46.4.100.22 user@<IP ВМ>`).
+**B. Сервер:** с 2026-12-11 — VPS Hetzner (1 vCPU / 1 ГБ / 20 ГБ + swap 2 ГБ), IP 5.222.30.66, `ssh root@5.222.30.66`, код в /opt/garage, данные в /opt/garage/data. Старая ВМ на Proxmox (46.4.100.22) удалена.
 1. Docker + compose, клон репозитория, `.env` с секретами (владелец вводит сам).
 2. Тест на поддомене `new.autozxc.app` (A-запись → IP сервера). **Не по голому IP:** `.app` — только HTTPS (HSTS preload), cookie `Secure`.
 3. Перенос копии данных (export с Replit → import), проверка с телефонов.
