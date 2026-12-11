@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const F=window.FleetCore;
-const APP_VERSION=46;
+const APP_VERSION=47;
 /* фото ваших машин: вырезаны из присланных снимков */
 const CAR_PHOTOS=window.CAR_PHOTOS||{};
 const KEY='garage-team-v2',LEGACY='garage-team-demo-v1',ROLE_KEY='garage-team-role-v1';
@@ -316,7 +316,7 @@ function entryHTML(e,withDate){
   const V={by:by,car:'<b>'+cn+'</b>',to:'<b>'+esc(e.toName||'')+'</b>',from:esc(e.fromName||'')};
   switch(e.kind){
     case 'init':icon='pin';title=tpl('Учёт начат · {car}',V);sub.push(placeHTML(e.location,e.spot));if(e.parkedByName)sub.push(T('поставил ')+esc(e.parkedByName));if(e.keyKind&&e.keyKind!=='unknown')sub.push(T('ключи ')+esc(keysWord(e)));break;
-    case 'checkout':icon='key';title=tpl('{by} взял {car}',V);if(e.fromLocation)sub.push(T('с ')+placeHTML(e.fromLocation,e.fromSpot));if(e.odoGap>0)chip='<span class="ent-km gap">+'+fmt(e.odoGap)+' '+T('км без записи')+'</span>';break;
+    case 'checkout':icon='key';title=tpl('{by} взял {car}',V);if(e.fromLocation)sub.push(T('с ')+placeHTML(e.fromLocation,e.fromSpot));if((e.odoGapEntered!=null?e.odoGapEntered:e.odoGap)>0)chip='<span class="ent-km gap">+'+fmt(e.odoGapEntered!=null?e.odoGapEntered:e.odoGap)+' '+T('км без записи')+'</span>';break;
     case 'handover_request':icon='swap';title=tpl('{by} передаёт {car} → {to}',V);sub.push(T('ждёт подтверждения'));break;
     case 'handover_accept':icon='check';title=tpl('{by} принял {car} от {from}',V);chip=kmChip;break;
     case 'handover':icon='swap';title=tpl('{by} передал {car} → {to}',V);chip=kmChip;break;
@@ -1376,7 +1376,7 @@ function tvData(){
   const evs=P.audit.filter(e=>matchesEvent(e)&&inR(e.at)&&!(TV.noTest&&isTestRec(e))).slice().sort((p,q)=>ts(p.at)-ts(q.at));
   const events=[[T('Дата'),T('Время'),T('Машина'),T('Номер'),T('Действие'),T('Кто'),T('Передача'),T('Паркинг'),T('Место'),T('Одометр, км'),T('Проехал, км'),T('Без записи, км'),T('Ключи'),T('Замечание'),T('Комментарий')]];
   evs.forEach(e=>{const c=carOf(e.carId)||{},t=ts(e.at),k=e.keyKind?keysWord({keyKind:e.keyKind,keyDriverName:e.keyDriverName,keyNote:e.keyNote}):'';
-    events.push([DATE(t),tFmt.format(t),c.name||'',c.plate||'',(e.kind==='wash'?F.washName(e.washType):(names[e.kind]||e.kind)),dn(e.actorName||''),handText(e),e.location?F.locationName(e.location):'',e.spot||'',e.odo==null?'':e.odo,e.distance==null?'':e.distance,e.odoGap>0?e.odoGap:'',dn(k),e.issueType?F.issueName(e.issueType):'',e.note||'']);});
+    events.push([DATE(t),tFmt.format(t),c.name||'',c.plate||'',(e.kind==='wash'?F.washName(e.washType):(names[e.kind]||e.kind)),dn(e.actorName||''),handText(e),e.location?F.locationName(e.location):'',e.spot||'',e.odo==null?'':(e.odoEntered!=null?e.odoEntered:e.odo),e.distance==null?'':e.distance,(e.odoGapEntered!=null?e.odoGapEntered:e.odoGap)>0?(e.odoGapEntered!=null?e.odoGapEntered:e.odoGap):'',dn(k),e.issueType?F.issueName(e.issueType):'',e.note||'']);});
   /* Сводка по машинам и водителям за выбранный период. */
   const done=list.filter(x=>x.done),sum=v=>v.reduce((p,q)=>p+q,0);
   const carRows=P.cars.filter(c=>okCar(c.id)).map(c=>{const mine=done.filter(x=>x.t.carId===c.id),gap=sum(evs.filter(e=>e.kind==='checkout'&&e.carId===c.id&&e.odoGap>0).map(e=>e.odoGap)),km=sum(mine.map(x=>x.t.distance||0));
