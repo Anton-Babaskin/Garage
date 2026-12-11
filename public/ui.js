@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const F=window.FleetCore;
-const APP_VERSION=47;
+const APP_VERSION=48;
 /* фото ваших машин: вырезаны из присланных снимков */
 const CAR_PHOTOS=window.CAR_PHOTOS||{};
 const KEY='garage-team-v2',LEGACY='garage-team-demo-v1',ROLE_KEY='garage-team-role-v1';
@@ -1385,7 +1385,16 @@ function tvData(){
   const drv={};done.forEach(x=>x.segs.forEach(s=>{const d=drv[s.driverId]||(drv[s.driverId]={trips:0,km:0});d.trips++;d.km+=s.distance||0;}));
   const drvRows=state.drivers.filter(d=>(ui.filterDriver==='all'||ui.filterDriver===d.id)&&drv[d.id]).map(d=>[dn(nameOf(d.id)),drv[d.id].trips,drv[d.id].km]).sort((p,q)=>q[2]-p[2]);
   const carHead=[T('Машина'),T('Номер'),T('Поездок'),T('Проехал, км'),T('Без записи, км'),T('Всего, км'),T('Моек')],drvHead=[T('Водитель'),T('Поездок'),T('Проехал, км')];
-  return {trips,events,carHead,carRows,tot,drvHead,drvRows};
+  /* v48: ТО и сервис — состояние по каждой машине и история работ за период. */
+  const SVC_ST={overdue:T('Просрочено'),soon:T('Скоро'),ok:T('В порядке'),unknown:T('Нет записей')};
+  const svcHead=[T('Машина'),T('Номер'),T('Работа'),T('Последний раз'),T('Пробег тогда, км'),T('Следующий срок'),T('Статус')],svcRows=[],svcRed=[];
+  F.serviceStatus(state,NOW).filter(x=>okCar(x.car.id)).forEach(x=>x.items.forEach(i=>{if(i.status==='overdue')svcRed.push(svcRows.length);
+    svcRows.push([x.car.name,x.car.plate||'',i.type.name,i.last?{date:Date.parse(i.last.date+'T12:00:00Z')}:'',i.last&&i.last.odo!=null?i.last.odo:'',i.status==='unknown'?'':dueText(i),SVC_ST[i.status]||'']);}));
+  const histHead=[T('Дата'),T('Машина'),T('Номер'),T('Работа'),T('Пробег, км'),T('Где'),T('Кто внёс'),T('Стоимость, ₺'),T('Комментарий')];
+  const histRows=F.normService(state.service).records.filter(r=>okCar(r.carId)&&inR(Date.parse(r.date+'T12:00:00Z'))).sort((p,q)=>p.date<q.date?-1:p.date>q.date?1:0)
+    .map(r=>{const c=carOf(r.carId)||{},t=F.serviceType(r.type)||{name:r.type};return [{date:Date.parse(r.date+'T12:00:00Z')},c.name||'',c.plate||'',t.name,r.odo==null?'':r.odo,r.place||'',dn(r.byName||''),r.cost==null?'':r.cost,r.note||''];});
+  const histTot=[T('Итого'),'','','','','','',sum(histRows.map(r=>r[7]||0)),''];
+  return {trips,events,carHead,carRows,tot,drvHead,drvRows,svcHead,svcRows,svcRed,histHead,histRows,histTot};
 }
 /* ───────── .xlsx без библиотек: XML-листы, упакованные в zip без сжатия ───────── */
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
@@ -1412,7 +1421,7 @@ function xlsxSheet(sh){
       if(v&&typeof v==='object'&&v.date!=null){w(11);return '<c r="'+ref+'" s="'+S.date+'"><v>'+Math.floor(wallMs(v.date)/DAY+25569)+'</v></c>';}
       if(typeof v==='number'&&!isH){w(String(v).length+3);const s=isB?S.bnum:((sh.red||[]).includes(ci)&&v>0?S.red:S.num);return '<c r="'+ref+'" s="'+s+'"><v>'+v+'</v></c>';}
       const t=String(v);len=Math.max(...t.split('\n').map(x=>x.length));w(len+(isH?3:1));
-      return '<c r="'+ref+'" t="inlineStr" s="'+(isH?S.head:isB?S.btxt:S.txt)+'"><is><t xml:space="preserve">'+xEsc(t)+'</t></is></c>';}).join('')+'</row>';}).join('');
+      return '<c r="'+ref+'" t="inlineStr" s="'+(isH?S.head:isB?S.btxt:(sh.redCells||[]).includes(ri+':'+ci)?S.red:S.txt)+'"><is><t xml:space="preserve">'+xEsc(t)+'</t></is></c>';}).join('')+'</row>';}).join('');
   const ncol=Math.max(1,...sh.rows.map(r=>r.length)),last=colL(ncol-1)+Math.max(1,sh.rows.length);
   const cols='<cols>'+Array.from({length:ncol},(_,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(48,Math.max(8,widths[i]||8))+'" customWidth="1"/>').join('')+'</cols>';
   const view=sh.freeze?'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>':'<sheetViews><sheetView workbookViewId="0"/></sheetViews>';
@@ -1449,7 +1458,13 @@ function tvSheets(D){
   return [
     {name:T('Сводка'),rows:sum,heads:[2,h1],bold:[0,3+D.carRows.length],red:[4]},
     {name:T('Поездки'),rows:D.trips,heads:[0],red:[12],freeze:true,filter:true},
-    {name:T('События'),rows:D.events,heads:[0],red:[11],freeze:true,filter:true}];
+    {name:T('События'),rows:D.events,heads:[0],red:[11],freeze:true,filter:true},
+    tvSvcSheet(D)];
+}
+function tvSvcSheet(D){
+  const rows=[[T('ТО и сервис: состояние на ')+dNumF.format(NOW)],[],D.svcHead].concat(D.svcRows,[[],[T('Работы: ')+tvPeriodText()],D.histHead],D.histRows.length?D.histRows.concat([D.histTot]):[[T('Записей нет')]]);
+  const h2=3+D.svcRows.length+2;
+  return {name:T('ТО и сервис'),rows,heads:[2,h2],bold:[0,h2-1].concat(D.histRows.length?[h2+1+D.histRows.length]:[]),redCells:D.svcRed.map(i=>(3+i)+':6')};
 }
 const cellTxt=v=>v&&typeof v==='object'&&v.date!=null?dNumF.format(v.date):String(v==null?'':v);
 function toTSV(rows){return rows.map(r=>r.map(v=>{let t=cellTxt(v).replace(/[\t\r\n]+/g,' ');if(/^[=+\-@]/.test(t))t="'"+t;return t;}).join('\t')).join('\n');}
@@ -1469,20 +1484,24 @@ function tableSheet(){
 let tvSeg=null;
 function tvRender(){
   const D=tvData(),body=$('#tv-body'),ctl=$('#tv-ctl'),sub=$('#tv-sub');if(!body)return;
-  const sheets=tvSheets(D),cur=TV.mode==='trips'?sheets[1]:TV.mode==='events'?sheets[2]:sheets[0];
-  const n=TV.mode==='trips'?D.trips.length-1:TV.mode==='events'?D.events.length-1:D.carRows.length;
+  const sheets=tvSheets(D),cur=TV.mode==='trips'?sheets[1]:TV.mode==='events'?sheets[2]:TV.mode==='svc'?sheets[3]:sheets[0];
+  const n=TV.mode==='trips'?D.trips.length-1:TV.mode==='events'?D.events.length-1:TV.mode==='svc'?D.histRows.length:D.carRows.length;
   EXP={name:T('Гараж_')+todayFile()+'.xlsx',sheets,tsv:toTSV(cur.rows),n};
-  ctl.innerHTML=tvSeg('tv-mode',TV.mode,[['trips',T('Поездки')],['events',T('События')],['sum',T('Сводка')]])+
+  ctl.innerHTML=tvSeg('tv-mode',TV.mode,[['trips',T('Поездки')],['events',T('События')],['sum',T('Сводка')],['svc',T('ТО')]])+
     tvSeg('tv-per',TV.period,[['month',T('Этот месяц')],['prev',T('Прошлый')],['all',T('Всё')],['custom',T('Даты')]])+
     (TV.period==='custom'?'<div class="tv-dates"><input class="inp" type="date" id="tv-from" value="'+esc(TV.from)+'" aria-label="'+T('С')+'"><span>—</span><input class="inp" type="date" id="tv-to" value="'+esc(TV.to)+'" aria-label="'+T('По')+'"></div>':'')+
     '<label class="tv-chk"><input type="checkbox" id="tv-notest"'+(TV.noTest?' checked':'')+'><span>'+T('Без тестовых записей (до сброса машины)')+'</span></label>';
   const flt=tvFlt();
-  sub.textContent=(TV.mode==='sum'?T('Сводка'):plural(n,T('запись'),T('записи'),T('записей')))+' · '+tvPeriodText()+' · '+(flt||T('все машины и водители'));
+  sub.textContent=(TV.mode==='sum'?T('Сводка'):TV.mode==='svc'?T('ТО и сервис'):plural(n,T('запись'),T('записи'),T('записей')))+' · '+tvPeriodText()+' · '+(flt||T('все машины и водители'));
   const td=(v,ci,red)=>{const num=typeof v==='number';return '<td'+(num?' class="num'+(red&&v>0?' red':'')+'"':'')+'>'+(num?fmt(v):esc(cellTxt(v)))+'</td>';};
-  const table=(rows,redCol,totIdx)=>'<table class="tv"><thead><tr>'+rows[0].map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(1).map((r,i)=>'<tr'+(i+1===totIdx?' class="tot"':'')+'>'+r.map((v,ci)=>td(v,ci,ci===redCol)).join('')+'</tr>').join('')+'</tbody></table>';
+  const table=(rows,redCol,totIdx,late)=>'<table class="tv"><thead><tr>'+rows[0].map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(1).map((r,i)=>'<tr'+(i+1===totIdx?' class="tot"':late&&late.includes(i)?' class="late"':'')+'>'+r.map((v,ci)=>td(v,ci,ci===redCol)).join('')+'</tr>').join('')+'</tbody></table>';
   if(TV.mode==='sum'){
     body.innerHTML='<div class="tv-sum"><h3>'+T('Машины')+'</h3>'+table([D.carHead].concat(D.carRows,[D.tot]),4,D.carRows.length+1)+
       '<h3>'+T('Водители')+'</h3>'+(D.drvRows.length?table([D.drvHead].concat(D.drvRows),-1,-1):'<div class="empty">'+T('Поездок нет')+'</div>')+'</div>';
+  }else if(TV.mode==='svc'){
+    const st=[D.svcHead].concat(D.svcRows);
+    body.innerHTML='<div class="tv-sum"><h3>'+T('Состояние')+'</h3>'+table(st,-1,-1,D.svcRed)+
+      '<h3>'+T('Работы: ')+esc(tvPeriodText())+'</h3>'+(D.histRows.length?table([D.histHead].concat(D.histRows,[D.histTot]),-1,D.histRows.length+1):'<div class="empty">'+T('Записей нет')+'</div>')+'</div>';
   }else body.innerHTML=n?table(cur.rows,TV.mode==='trips'?12:11,-1):'<div class="empty">'+T('Записей нет')+'</div>';
 }
 function expErr(msg){const el=$('#f-err');if(el){el.textContent=msg;el.hidden=false;}else toast(msg,true);}

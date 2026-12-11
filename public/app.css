@@ -1239,3 +1239,4 @@ dialog.sheet .sheet-in{min-width:0}
 .tv-sum .tv{min-width:0}
 .tv-sum .tv td:last-child{min-width:0;white-space:nowrap}
 @media (max-width:640px){.tv-ctl .seg{width:100%}.tv-ctl .seg button{padding:0 6px;font-size:13px}.tv-btn{min-width:0}}
+.tv tr.late td{color:#C00000;font-weight:650;background:rgba(255,80,80,.08)}
