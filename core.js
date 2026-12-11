@@ -150,7 +150,14 @@ function project(state){
   const trips=[],audit=[],seen=new Set(),issues=new Map();
   /* v44: odo_shift — исправление опечатки в старых записях. Журнал не переписывается:
      при проигрывании к пробегу указанных записей прибавляется delta. */
-  const shift={};state.events.forEach(e=>{if(e.kind==='odo_shift'&&Array.isArray(e.ids))e.ids.forEach(id=>{shift[id]=(shift[id]||0)+Number(e.delta||0);});});
+  /* v45: исправления, вшитые в код (работают сразу после обновления, и на Replit, и на VPS).
+     Škoda: 03.12 поставили 78 740 вместо 48 740, 09.12 вернули 48 910 → −30 000 на записях между ними.
+     BMW: тестовые записи 02–04.11 (100…110 км) после сброса → +20 948, чтобы не было «без записи» до 21 058. */
+  const shift={};
+  [['skoda',-30000,['e-1796304126706-uo6376hz','e-1796464267697-ydzby96b','e-1796479881601-hoi6r8wq','e-1796803240069-9djx5sio','e-1796811409235-6nvywpzo','e-1796842399730-4k0hw8it']],
+   ['bmw',20948,['e-1793627515618-y18vnsxy','e-1793627532556-pfpsbjw7','e-1793627543768-b36vijqr','e-1793627585734-sreab80e','e-1793631298995-i4uu4ski','e-1793631329010-dcpm7bb4','e-1793779274181-nrv3xhu2','e-1793779342024-gww9wr7a']]
+  ].forEach(([car,dl,ids])=>ids.forEach(id=>{shift[id]=dl;}));
+  state.events.forEach(e=>{if(e.kind==='odo_shift'&&Array.isArray(e.ids))e.ids.forEach(id=>{shift[id]=(shift[id]||0)+Number(e.delta||0);});});
   for(let event of state.events){
     if(shift[event.id]&&event.odo!=null&&event.odo!=='')event={...event,odo:Number(event.odo)+shift[event.id],odoShift:shift[event.id]};
     if(!event.id||seen.has(event.id))fail(T('В журнале повторяется запись.'));seen.add(event.id);
