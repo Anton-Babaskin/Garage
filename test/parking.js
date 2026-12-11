@@ -51,6 +51,18 @@ exports.core = (ok, F) => {
     const st = F.stats(q, 7).cars.find(c => c.car.id === 'skoda');
     ok(st.logged === 177 && st.unlogged === 0 && F.project(q).trips.every(t => t.distance >= 0), 'odo_shift убирает +30 000 и −29 9xx из статистики');
     ok(JSON.stringify(q.events.slice(0, -1)) === old, 'odo_shift не переписывает журнал, только дописывает'); }
+  { let q = F.emptyState(); const a = (c, car = 'skoda') => (q = F.transact(q, { carId: car, actorId: 'd1', ...c }));
+    a({ kind: 'checkout', odo: 48673 }); a({ kind: 'park', odo: 78740, location: 'vadi', keyKind: 'security' });
+    a({ kind: 'checkout', odo: 78740 }); a({ kind: 'park', odo: 78761, location: 'vadi', keyKind: 'security' });
+    a({ kind: 'checkout', odo: 78761 }); a({ kind: 'park', odo: 48910, location: 'vadi', keyKind: 'security' });
+    let st = F.stats(q, 7), sk = st.cars.find(c => c.car.id === 'skoda');
+    ok(sk.logged === 237 && st.drivers.find(d => d.driver.id === 'd1').km === 237 && F.project(q).trips.every(t => t.distance >= 0), 'опечатка вверх и возврат вниз: на главной реальный пробег, без минуса');
+    ok(F.project(q).audit.some(r => r.odo === 78740 && r.distance === 30067), 'журнал показывает как ввели');
+    a({ kind: 'checkout', odo: 71107 }, 'fiat'); a({ kind: 'park', odo: 71758, location: 'vadi', keyKind: 'security' }, 'fiat');
+    q = F.transact(q, { kind: 'odo_fix', carId: 'fiat', actorId: 'anton', odo: 71164, note: 'опечатка' });
+    ok(F.stats(q, 7).cars.find(c => c.car.id === 'fiat').logged === 57, '«Исправить пробег» вниз исправляет и главную');
+    a({ kind: 'checkout', odo: 85000 }, 'audi'); a({ kind: 'park', odo: 84990, location: 'vadi', keyKind: 'security' }, 'audi');
+    ok(F.stats(q, 7).cars.find(c => c.car.id === 'audi').logged === 0, 'поездка с минусом без пары на главной = 0'); }
   const source = fs.readFileSync(path.join(__dirname, '..', 'public/ui.js'), 'utf8');
   const ui = { P: F.project(s), NOW: Date.now(), DAY: 864e5, dayKey: t => new Date(t).toISOString().slice(0, 10) };
   ui.carOf = id => ui.P.cars.find(c => c.id === id);

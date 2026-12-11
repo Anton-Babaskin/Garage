@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const F=window.FleetCore;
-const APP_VERSION=45;
+const APP_VERSION=46;
 /* фото ваших машин: вырезаны из присланных снимков */
 const CAR_PHOTOS=window.CAR_PHOTOS||{};
 const KEY='garage-team-v2',LEGACY='garage-team-demo-v1',ROLE_KEY='garage-team-role-v1';
@@ -333,7 +333,7 @@ function entryHTML(e,withDate){
     case 'wash_request_cancel':icon='x';cls='resolve';title=tpl('{by} отменил заявку на мойку · {car}',V);break;
     case 'keys':icon='key';cls='keys';title=tpl('{by} отметил ключи · {car}',V);sub.push(esc(keysWord(e)));break;
   }
-  if(e.odo!=null&&e.kind!=='odo_fix')sub.push('<b class="ent-odo">'+fmt(e.odo)+T(' км')+'</b>');
+  if(e.odo!=null&&e.kind!=='odo_fix')sub.push('<b class="ent-odo">'+fmt(e.odoEntered!=null?e.odoEntered:e.odo)+T(' км')+'</b>');
   if(e.note)sub.push('<span class="ent-note">«'+esc(e.note)+'»</span>');
   if(e.photo)sub.push('<button class="linkbtn sm" data-act="photo" data-event="'+esc(e.id)+'">'+ic('camera')+T('Фото</button>'));
   const dk=dayKey(e.at),dl=withDate&&dk!==dayKey(NOW)?'<small>'+(dk===dayKey(NOW-DAY)?T('вчера'):esc(dShort.format(ts(e.at))))+'</small>':'';

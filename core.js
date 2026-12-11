@@ -151,15 +151,14 @@ function project(state){
   /* v44: odo_shift — исправление опечатки в старых записях. Журнал не переписывается:
      при проигрывании к пробегу указанных записей прибавляется delta. */
   /* v45: исправления, вшитые в код (работают сразу после обновления, и на Replit, и на VPS).
-     Škoda: 03.12 поставили 78 740 вместо 48 740, 09.12 вернули 48 910 → −30 000 на записях между ними.
+     (Škoda 03.12–09.12 с v46 гасится автоматически — smoothTypos.)
      BMW: тестовые записи 02–04.11 (100…110 км) после сброса → +20 948, чтобы не было «без записи» до 21 058. */
   const shift={};
-  [['skoda',-30000,['e-1796304126706-uo6376hz','e-1796464267697-ydzby96b','e-1796479881601-hoi6r8wq','e-1796803240069-9djx5sio','e-1796811409235-6nvywpzo','e-1796842399730-4k0hw8it']],
-   ['bmw',20948,['e-1793627515618-y18vnsxy','e-1793627532556-pfpsbjw7','e-1793627543768-b36vijqr','e-1793627585734-sreab80e','e-1793631298995-i4uu4ski','e-1793631329010-dcpm7bb4','e-1793779274181-nrv3xhu2','e-1793779342024-gww9wr7a']]
+  [['bmw',20948,['e-1793627515618-y18vnsxy','e-1793627532556-pfpsbjw7','e-1793627543768-b36vijqr','e-1793627585734-sreab80e','e-1793631298995-i4uu4ski','e-1793631329010-dcpm7bb4','e-1793779274181-nrv3xhu2','e-1793779342024-gww9wr7a']]
   ].forEach(([car,dl,ids])=>ids.forEach(id=>{shift[id]=dl;}));
   state.events.forEach(e=>{if(e.kind==='odo_shift'&&Array.isArray(e.ids))e.ids.forEach(id=>{shift[id]=(shift[id]||0)+Number(e.delta||0);});});
   for(let event of state.events){
-    if(shift[event.id]&&event.odo!=null&&event.odo!=='')event={...event,odo:Number(event.odo)+shift[event.id],odoShift:shift[event.id]};
+    if(shift[event.id]&&event.odo!=null&&event.odo!=='')event={...event,odo:Number(event.odo)+shift[event.id],odoShift:shift[event.id],odoEntered:event.odo};
     if(!event.id||seen.has(event.id))fail(T('В журнале повторяется запись.'));seen.add(event.id);
     if(!Number.isFinite(Date.parse(event.at)))fail(T('Некорректное время события.'));
     const car=cars.find(c=>c.id===event.carId);if(!car)fail(T('Неизвестная машина.'));
@@ -272,7 +271,33 @@ function project(state){
     car.updatedAt=event.at;audit.push(record);
   }
   for(const car of cars)car.hasPhoto=car.status==='parked'&&!!((state.carDetails||{})[car.id]||{}).hasPhoto;
+  smoothTypos(cars,trips,audit);
   return {cars,trips,audit};
+}
+/* v46: опечатки в пробеге не портят главную. Журнал (audit: odo, distance) остаётся как ввели.
+   Если пробег пошёл вниз (поездка с минусом, выезд ниже прошлой записи, «Исправить пробег» вниз),
+   этот минус гасится о парный скачок вверх по этой же машине (поездка или «без записи» до него,
+   или сразу следующий «без записи»), который его покрывает. Пары нет — поездка с минусом считается 0. Так 78 740 вместо 48 740 и потом 48 910 дают на главной
+   реальные ~150 км, а не +30 000 / −29 913. Меняются только trip.distance, segment.distance, odoGap. */
+function smoothTypos(cars,trips,audit){
+  for(const car of cars){
+    const items=[];
+    trips.forEach(t=>{if(t.carId!==car.id||t.auditIndex<=car.resetIndex)return;t.segments.forEach(sg=>items.push({trip:true,i:t.auditIndex,at:sg.endAt,get:()=>sg.distance,set:v=>{sg.distance=v;t.distance=t.segments.reduce((a,x)=>a+x.distance,0);}}));});
+    if(car.trip)car.trip.segments.forEach(sg=>items.push({trip:true,i:Infinity,at:sg.endAt,get:()=>sg.distance,set:v=>{sg.distance=v;}}));
+    audit.forEach(r=>{
+      if(r.carId!==car.id||r.auditIndex<=car.resetIndex)return;
+      if(r.kind==='checkout'&&r.odoGap)items.push({i:r.auditIndex,at:r.at,get:()=>r.odoGap,set:v=>{if(r.odoGapEntered==null)r.odoGapEntered=r.odoGap;r.odoGap=v;}});
+      if(r.kind==='odo_fix'&&r.prevOdo!=null&&r.odo<r.prevOdo){let v=r.odo-r.prevOdo;items.push({i:r.auditIndex,at:r.at,get:()=>v,set:x=>{v=x;}});}
+    });
+    items.sort((a,b)=>(a.i-b.i)||(Date.parse(a.at)-Date.parse(b.at)));
+    items.forEach((it,k)=>{
+      let need=-it.get();if(!(need>0))return;
+      /* парный скачок вверх: следующая запись (опечатка вниз и сразу вернули) или ближайший прошлый плюс, который покрывает минус целиком */
+      const nx=items[k+1]&&items[k+1].get()>=need?items[k+1]:null,c=nx||items.slice(0,k).reverse().find(x=>x.get()>=need);
+      if(c){c.set(c.get()-need);it.set(0);}
+      else if(it.trip)it.set(0); // пары нет — поездку с минусом на главной показываем как 0
+    });
+  }
 }
 function transact(state,command,now){
   const current=project(state);const d=driver(state,command.actorId),target=driver(state,command.toId),keyDriver=driver(state,command.keyDriverId||command.actorId);
